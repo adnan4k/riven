@@ -72,11 +72,35 @@ type Parameter struct {
 type Request struct {
 	FormRequest *string `json:"form_request"`
 	// Rules maps field => Laravel rule strings ("required", "max:255").
-	// nil: unknown (no FormRequest, or rules() needs a live request).
-	// Empty non-nil map: a FormRequest with no rules. encoding/json keeps
+	// nil: unknown (no readable rules, or rules() needs a live request).
+	// Empty non-nil map: validated, but with no rules. encoding/json keeps
 	// this distinction: null decodes to a nil map, {} to an empty one.
 	Rules map[string][]string `json:"rules"`
+	// RulesSource is "form_request", "inline" (validate() in the action) or
+	// nil. Older manifests don't have it: use Source().
+	RulesSource *string `json:"rules_source"`
 }
+
+const (
+	SourceFormRequest = "form_request"
+	SourceInline      = "inline"
+)
+
+// Source says where the rules come from, inferring it for manifests written
+// before rules_source existed: "form_request", "inline", or "" (none).
+func (r Request) Source() string {
+	if r.RulesSource != nil {
+		return *r.RulesSource
+	}
+	if r.FormRequest != nil {
+		return SourceFormRequest
+	}
+	return ""
+}
+
+// Validated reports whether Laravel validates this route's input, so it can
+// answer 422.
+func (r Request) Validated() bool { return r.Source() != "" }
 
 type Response struct {
 	Resource   *string `json:"resource"`   // API Resource class, nil if unknown
@@ -88,6 +112,8 @@ type WarningCode string
 const (
 	WarnControllerMiddlewareUnresolved WarningCode = "controller_middleware_unresolved"
 	WarnRulesNeedRequest               WarningCode = "rules_need_request"
+	WarnInlineRulesDynamic             WarningCode = "inline_rules_dynamic"
+	WarnInlineRulesPartial             WarningCode = "inline_rules_partial"
 )
 
 type Warning struct {

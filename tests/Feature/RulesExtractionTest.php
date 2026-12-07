@@ -48,6 +48,7 @@ it('puts the rules on the route', function () {
     expect($route['request'])->toBe([
         'form_request' => StoreUserRequest::class,
         'rules' => ['email' => ['required', 'email'], 'name' => ['required', 'string', 'max:255']],
+        'rules_source' => 'form_request',
     ]);
 });
 
@@ -57,7 +58,7 @@ it('warns and leaves rules null when rules() needs a live request', function () 
     $result = app(RouteScanner::class)->scan();
     $route = collect($result['routes'])->firstWhere('uri', 'users/{user}');
 
-    expect($route['request'])->toBe(['form_request' => UpdateUserRequest::class, 'rules' => null])
+    expect($route['request'])->toBe(['form_request' => UpdateUserRequest::class, 'rules' => null, 'rules_source' => 'form_request'])
         ->and($result['warnings'])->toHaveCount(1)
         ->and($result['warnings'][0])
         ->route_id->toBe('PUT /users/{user}')
@@ -81,5 +82,5 @@ it('has no rules when the route has no FormRequest', function () {
 
     $route = collect(app(RouteScanner::class)->scan()['routes'])->firstWhere('uri', 'users');
 
-    expect($route['request'])->toBe(['form_request' => null, 'rules' => null]);
+    expect($route['request'])->toBe(['form_request' => null, 'rules' => null, 'rules_source' => null]);
 });

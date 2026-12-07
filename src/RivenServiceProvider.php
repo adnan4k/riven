@@ -16,6 +16,7 @@ use Riven\Engine\EngineInstaller;
 use Riven\Engine\LaravelHttpClient;
 use Riven\Faking\BodyFaker;
 use Riven\Scanner\ActionReflector;
+use Riven\Scanner\InlineRulesDetector;
 use Riven\Scanner\ResourceDetector;
 use Riven\Scanner\RouteScanner;
 use Riven\Scanner\RulesExtractor;
@@ -45,6 +46,7 @@ class RivenServiceProvider extends ServiceProvider
                 rules: $app->make(RulesExtractor::class),
                 resources: $app->make(ResourceDetector::class),
                 includedUris: $config['include'],
+                inline: $app->make(InlineRulesDetector::class),
             );
         });
 

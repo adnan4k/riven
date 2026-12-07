@@ -3,7 +3,7 @@ import { Loader2, Play, Square, TriangleAlert } from 'lucide-react'
 import { getJSON, postJSON } from '@/api'
 import type { Route, StressState } from '@/types'
 import { clock, ms, pct } from '@/format'
-import { mainMethod } from '@/lib/routes'
+import { hasRules, mainMethod } from '@/lib/routes'
 import { Link, reportPath } from '@/router'
 import { cn } from '@/lib/utils'
 import { ChartLegend, LatencyChart } from '@/components/LatencyChart'
@@ -42,7 +42,7 @@ export function StressTab({ route, baseUrl, params, setParams, token, onRunSaved
 
   const method = mainMethod(route)
   const writes = method !== 'GET'
-  const canGenerate = writes && method !== 'DELETE' && !!route.request.form_request
+  const canGenerate = writes && method !== 'DELETE' && hasRules(route)
   const missing = route.parameters.filter((p) => p.required && !params[p.name]).map((p) => p.name)
   const running = state?.state === 'running'
   const live = state?.live

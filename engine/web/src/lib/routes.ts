@@ -1,4 +1,5 @@
 import type { JSONSchema, Manifest, OpenAPIDoc, Operation, Route } from '@/types'
+import { short } from '@/format'
 
 export const mainMethod = (r: Route) => r.id.split(' ')[0]
 export const displayUri = (r: Route) => '/' + r.uri.replace(/^\//, '')
@@ -88,4 +89,15 @@ export function curl(method: string, url: string, headers: Record<string, string
   for (const [k, v] of Object.entries(headers)) parts.push(`  -H ${q(`${k}: ${v}`)}`)
   if (body) parts.push(`  --data ${q(body)}`)
   return parts.join(' \\\n')
+}
+
+// hasRules: Laravel validates this route's input with rules Riven knows of
+// (a FormRequest, or validate([...]) written in the action).
+export const hasRules = (r: Route) => !!r.request.form_request || r.request.rules_source === 'inline'
+
+// rulesFrom says where the rules come from, for "· from …" labels.
+export function rulesFrom(r: Route): string {
+  if (r.request.form_request) return `${short(r.request.form_request)}::rules()`
+  const action = r.action.class ? `${short(r.action.class)}@${r.action.method}` : 'the route closure'
+  return `validate() in ${action}`
 }

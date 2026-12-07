@@ -38,12 +38,24 @@ class RulesExtractor
      */
     public function extract(string $formRequest): array
     {
+        return $this->normalize($this->raw($formRequest));
+    }
+
+    /**
+     * Raw rules (field => list of strings and rule objects) as manifest rule
+     * strings. Also used for rules read from inline validate() calls.
+     *
+     * @param  array<string, list<mixed>>  $raw
+     * @return array<string, string[]>
+     */
+    public function normalize(array $raw): array
+    {
         return array_map(
             fn (array $rules) => array_values(array_filter(
                 array_merge(...array_map(fn ($r) => $this->stringify($r), $rules)) ?: [],
                 fn (string $r) => $r !== '',
             )),
-            $this->raw($formRequest),
+            $raw,
         );
     }
 

@@ -108,7 +108,7 @@ class ApiController
             if ($fake > 0) {
                 foreach ($manifest['routes'] as $route) {
                     $writes = array_diff($route['methods'], ['GET', 'HEAD', 'DELETE']) !== [];
-                    if (in_array($route['id'], $routes, true) && $writes && $route['request']['form_request'] !== null) {
+                    if (in_array($route['id'], $routes, true) && $writes && $route['request']['rules'] !== null) {
                         try {
                             $generated[$route['id']] = $bodies->generate($route['id'], $fake)['bodies'];
                         } catch (RuntimeException $e) {

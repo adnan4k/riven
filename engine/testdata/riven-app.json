@@ -35,7 +35,8 @@
             "parameters": [],
             "request": {
                 "form_request": null,
-                "rules": null
+                "rules": null,
+                "rules_source": null
             },
             "response": {
                 "resource": "App\\Http\\Resources\\UserResource",
@@ -79,7 +80,8 @@
                         "required",
                         "Illuminate\\Validation\\Rules\\Password"
                     ]
-                }
+                },
+                "rules_source": "form_request"
             },
             "response": {
                 "resource": "App\\Http\\Resources\\UserResource",
@@ -115,7 +117,8 @@
             ],
             "request": {
                 "form_request": null,
-                "rules": null
+                "rules": null,
+                "rules_source": null
             },
             "response": {
                 "resource": "App\\Http\\Resources\\UserResource",
@@ -151,7 +154,8 @@
             ],
             "request": {
                 "form_request": "App\\Http\\Requests\\UpdateUserRequest",
-                "rules": null
+                "rules": null,
+                "rules_source": "form_request"
             },
             "response": {
                 "resource": "App\\Http\\Resources\\UserResource",
@@ -186,7 +190,8 @@
             ],
             "request": {
                 "form_request": null,
-                "rules": null
+                "rules": null,
+                "rules_source": null
             },
             "response": {
                 "resource": null,
@@ -221,7 +226,8 @@
             "parameters": [],
             "request": {
                 "form_request": null,
-                "rules": null
+                "rules": null,
+                "rules_source": null
             },
             "response": {
                 "resource": null,

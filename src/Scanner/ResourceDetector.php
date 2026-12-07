@@ -7,18 +7,10 @@ use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Http\Resources\Json\ResourceCollection;
 use Illuminate\Routing\Route;
 use Illuminate\Support\Str;
-use PhpParser\Error as ParseError;
 use PhpParser\Node;
 use PhpParser\Node\Expr;
 use PhpParser\Node\Name;
 use PhpParser\Node\Stmt;
-use PhpParser\NodeFinder;
-use PhpParser\NodeTraverser;
-use PhpParser\NodeVisitor;
-use PhpParser\NodeVisitor\NameResolver;
-use PhpParser\NodeVisitorAbstract;
-use PhpParser\Parser;
-use PhpParser\ParserFactory;
 use ReflectionClass;
 use ReflectionFunctionAbstract;
 use ReflectionNamedType;
@@ -31,15 +23,10 @@ class ResourceDetector
 {
     private const UNKNOWN = ['resource' => null, 'collection' => null];
 
-    private Parser $parser;
-
-    /** @var array<string, Node[]|null> Parsed (name-resolved) files, null if unparseable */
-    private array $files = [];
-
-    public function __construct(private ActionReflector $actions = new ActionReflector)
-    {
-        $this->parser = (new ParserFactory)->createForHostVersion();
-    }
+    public function __construct(
+        private ActionReflector $actions = new ActionReflector,
+        private ActionAst $ast = new ActionAst,
+    ) {}
 
     /**
      * @return array{resource: ?string, collection: ?bool}
@@ -118,7 +105,7 @@ class ResourceDetector
 
     private function fromReturnStatements(ReflectionFunctionAbstract $function): ?array
     {
-        $node = $this->findFunctionNode($function);
+        $node = $this->ast->find($function);
 
         if ($node === null) {
             return null;
@@ -166,25 +153,6 @@ class ResourceDetector
     }
 
     /**
-     * The AST node for the reflected method or closure, matched by start line.
-     */
-    private function findFunctionNode(ReflectionFunctionAbstract $function): ?Node\FunctionLike
-    {
-        $file = $function->getFileName();
-        $ast = $file ? $this->parse($file) : null;
-
-        if ($ast === null) {
-            return null;
-        }
-
-        return (new NodeFinder)->findFirst($ast, fn (Node $node) => $node instanceof Node\FunctionLike
-            && ! $node instanceof Stmt\Function_
-            && $node->getStartLine() === $function->getStartLine()
-            && ($function->isClosure() xor $node instanceof Stmt\ClassMethod)
-            && (! $node instanceof Stmt\ClassMethod || $node->name->toString() === $function->getName()));
-    }
-
-    /**
      * Expressions returned by this function itself, not by closures nested inside it.
      *
      * @return array<int, ?Expr>
@@ -195,46 +163,9 @@ class ResourceDetector
             return [$function->expr];
         }
 
-        $visitor = new class extends NodeVisitorAbstract
-        {
-            /** @var array<int, ?Expr> */
-            public array $exprs = [];
-
-            public function enterNode(Node $node)
-            {
-                if ($node instanceof Node\FunctionLike || $node instanceof Stmt\ClassLike) {
-                    return NodeVisitor::DONT_TRAVERSE_CHILDREN;
-                }
-
-                if ($node instanceof Stmt\Return_) {
-                    $this->exprs[] = $node->expr;
-                }
-
-                return null;
-            }
-        };
-
-        $traverser = new NodeTraverser($visitor);
-        $traverser->traverse($function->getStmts() ?? []);
-
-        return $visitor->exprs;
-    }
-
-    /**
-     * @return Node[]|null
-     */
-    private function parse(string $file): ?array
-    {
-        if (! array_key_exists($file, $this->files)) {
-            try {
-                // NameResolver turns short names into FQCNs using the file's `use` imports.
-                $this->files[$file] = (new NodeTraverser(new NameResolver))
-                    ->traverse($this->parser->parse((string) file_get_contents($file)) ?? []);
-            } catch (ParseError) {
-                $this->files[$file] = null;
-            }
-        }
-
-        return $this->files[$file];
+        return array_map(
+            fn (Stmt\Return_ $return) => $return->expr,
+            $this->ast->ownNodes($function, fn (Node $node) => $node instanceof Stmt\Return_),
+        );
     }
 }

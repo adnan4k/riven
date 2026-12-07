@@ -8,7 +8,7 @@
 
 **API docs, a request playground and load tests for your Laravel app, generated from the code you already have.**
 
-Riven reads your routes, FormRequest rules and API Resources, then gives you a local dashboard to browse every endpoint, send real requests with generated test data, and stress test them, without writing a spec by hand.
+Riven reads your routes, validation rules (FormRequests or `$request->validate([...])` in the controller) and API Resources, then gives you a local dashboard to browse every endpoint, send real requests with generated test data, and stress test them, without writing a spec by hand.
 
 ![Riven dashboard: docs and Try it for POST /api/users, with a generated body and the 201 response](docs/images/dashboard-docs.png)
 

@@ -217,12 +217,16 @@ func domainServer(domain string, appURL *string) Doc {
 	return srv
 }
 
-// requestParts turns FormRequest rules into a JSON/multipart body, or into
-// query parameters for GET/DELETE (Laravel validates the query string there).
+// requestParts turns validation rules (FormRequest or inline validate())
+// into a JSON/multipart body, or into query parameters for GET/DELETE
+// (Laravel validates the query string there).
 func requestParts(r manifest.Route, method string) (body Doc, query []Doc) {
-	fr := r.Request.FormRequest
-	if fr == nil {
+	if !r.Request.Validated() {
 		return nil, nil
+	}
+	validatedBy := "Validated in " + actionName(r) + "."
+	if fr := r.Request.FormRequest; fr != nil {
+		validatedBy = "Validated by " + *fr + "."
 	}
 	inQuery := method == http.MethodGet || method == http.MethodDelete
 
@@ -231,7 +235,7 @@ func requestParts(r manifest.Route, method string) (body Doc, query []Doc) {
 			return nil, nil
 		}
 		return Doc{
-			"description":           "Validated by " + *fr + ". Its rules need a live request, so the fields aren't known statically.",
+			"description":           validatedBy + " Its rules need a live request, so the fields aren't known statically.",
 			"content":               Doc{"application/json": Doc{"schema": Doc{"type": "object"}}},
 			"x-riven-rules-unknown": true,
 		}, nil
@@ -257,7 +261,7 @@ func requestParts(r manifest.Route, method string) (body Doc, query []Doc) {
 		contentType = "multipart/form-data"
 	}
 	body = Doc{
-		"description": "Validated by " + *fr + ".",
+		"description": validatedBy,
 		"required":    len(r.Request.Rules) > 0,
 		"content":     Doc{contentType: Doc{"schema": res.Schema}},
 	}
@@ -293,7 +297,7 @@ func (b *builder) responses(r manifest.Route, method string) Doc {
 	if r.RequiresAuth() {
 		resp["401"] = Doc{"description": "Unauthenticated", "content": jsonMessage()}
 	}
-	if r.Request.FormRequest != nil {
+	if r.Request.Validated() {
 		resp["422"] = Doc{"description": "Validation failed", "content": Doc{"application/json": Doc{"schema": Doc{
 			"type": "object",
 			"properties": Doc{
@@ -339,4 +343,19 @@ func jsonMessage() Doc {
 	return Doc{"application/json": Doc{"schema": Doc{
 		"type": "object", "properties": Doc{"message": Doc{"type": "string"}}, "required": []string{"message"},
 	}}}
+}
+
+// actionName is "Controller@method" (short class name), or "a closure".
+func actionName(r manifest.Route) string {
+	if r.Action.Class == nil {
+		return "a closure"
+	}
+	class := *r.Action.Class
+	if i := strings.LastIndex(class, `\`); i >= 0 {
+		class = class[i+1:]
+	}
+	if r.Action.Method == nil {
+		return class
+	}
+	return class + "@" + *r.Action.Method
 }

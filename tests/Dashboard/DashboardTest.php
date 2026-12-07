@@ -104,7 +104,7 @@ it('generates bodies from the route rules', function () {
         ->assertJson(['route_id' => 'POST /api/users', 'form_request' => StoreUserRequest::class])
         ->assertJsonCount(2, 'bodies');
 
-    dashboardPost($this, 'fake', ['route_id' => 'GET /api/ping'])->assertStatus(422)->assertJsonPath('error', fn ($e) => str_contains($e, 'no FormRequest'));
+    dashboardPost($this, 'fake', ['route_id' => 'GET /api/ping'])->assertStatus(422)->assertJsonPath('error', fn ($e) => str_contains($e, 'no validation rules'));
 });
 
 it('runs stress in the background against the chosen target and lists the report', function () {

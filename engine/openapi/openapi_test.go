@@ -273,3 +273,42 @@ func TestEdgeCases(t *testing.T) {
 		t.Error("no rules => body not required")
 	}
 }
+
+func TestInlineRulesBecomeTheBodyAnd422(t *testing.T) {
+	m := &manifest.Manifest{App: manifest.App{Name: ptr("App")}, Routes: []manifest.Route{{
+		ID: "POST /api/login", URI: "api/login", Methods: []string{"POST"},
+		Action: manifest.Action{Type: "controller", Class: ptr(`App\Http\Controllers\Api\AuthController`), Method: ptr("login")},
+		Request: manifest.Request{
+			Rules:       map[string][]string{"email": {"required", "email"}, "password": {"required"}},
+			RulesSource: ptr(manifest.SourceInline),
+		},
+	}}}
+
+	doc := Build(m, Options{})
+	validate(t, doc)
+	_, g := encode(t, doc)
+	op := g["paths"].(map[string]any)["/api/login"].(map[string]any)["post"].(map[string]any)
+
+	body, _ := op["requestBody"].(map[string]any)
+	if body == nil || body["description"] != "Validated in AuthController@login." {
+		t.Fatalf("requestBody = %v", body)
+	}
+	schema := body["content"].(map[string]any)["application/json"].(map[string]any)["schema"].(map[string]any)
+	if req, _ := schema["required"].([]any); len(req) != 2 {
+		t.Errorf("required = %v, want email and password", schema["required"])
+	}
+	if _, ok := op["responses"].(map[string]any)["422"]; !ok {
+		t.Error("inline validation should document a 422")
+	}
+}
+
+func TestRoutesWithoutRulesSourceStillReadTheFormRequest(t *testing.T) {
+	// Manifests written before rules_source existed.
+	r := manifest.Request{FormRequest: ptr(`App\Http\Requests\X`), Rules: map[string][]string{}}
+	if r.Source() != manifest.SourceFormRequest || !r.Validated() {
+		t.Errorf("Source() = %q", r.Source())
+	}
+	if (manifest.Request{}).Validated() {
+		t.Error("no rules at all must not count as validated")
+	}
+}

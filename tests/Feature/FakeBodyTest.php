@@ -106,5 +106,5 @@ it('explains routes it cannot generate for', function (string $route, string $er
         ->and(json_decode(trim(Artisan::output()), true)['error'])->toContain($error);
 })->with([
     ['GET /nope', 'No route with id'],
-    ['GET /plain', 'has no FormRequest'],
+    ['GET /plain', 'has no validation rules'],
 ]);

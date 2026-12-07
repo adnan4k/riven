@@ -53,6 +53,7 @@ class RouteScanner
         private RulesExtractor $rules = new RulesExtractor,
         private ResourceDetector $resources = new ResourceDetector,
         private array $includedUris = [],
+        private InlineRulesDetector $inline = new InlineRulesDetector,
     ) {
         // Reflection reports resolved paths, so compare against a resolved path too.
         $this->vendorPath = $vendorPath === null ? null : (realpath($vendorPath) ?: $vendorPath);
@@ -65,16 +66,54 @@ class RouteScanner
     {
         $this->warnings = [];
 
-        $routes = collect($this->router->getRoutes()->getRoutes())
-            ->reject(fn (Route $route) => ! $this->isIncludedUri($route)
-                || $this->isExcludedUri($route)
-                || $this->isVendorAction($route)
-                || $this->isRivenDashboard($route))
+        $routes = collect($this->scannedRoutes())
             ->map(fn (Route $route) => $this->describe($route))
             ->values()
             ->all();
 
         return ['routes' => $routes, 'warnings' => $this->warnings];
+    }
+
+    /**
+     * The rules for a route as written: strings and rule objects, for callers
+     * that build values from them (riven:fake-body). From the FormRequest, else
+     * from inline validation; null when the route has neither.
+     *
+     * @return ?array{source: string, form_request: ?string, rules: array<string, list<mixed>>}
+     *
+     * @throws Throwable when a FormRequest's rules() needs a live request
+     */
+    public function rawRules(string $id): ?array
+    {
+        $route = collect($this->scannedRoutes())->first(fn (Route $route) => $this->id($route) === $id);
+        if ($route === null) {
+            return null;
+        }
+
+        if ($formRequest = $this->formRequest($route)) {
+            return ['source' => 'form_request', 'form_request' => $formRequest, 'rules' => $this->rules->raw($formRequest)];
+        }
+
+        $inline = $this->inline->detect($route);
+        if ($inline === null || ($inline['rules'] === [] && $inline['dynamic'])) {
+            return null;
+        }
+
+        return ['source' => 'inline', 'form_request' => null, 'rules' => $inline['rules']];
+    }
+
+    /**
+     * @return list<Route>
+     */
+    private function scannedRoutes(): array
+    {
+        return array_values(array_filter(
+            $this->router->getRoutes()->getRoutes(),
+            fn (Route $route) => $this->isIncludedUri($route)
+                && ! $this->isExcludedUri($route)
+                && ! $this->isVendorAction($route)
+                && ! $this->isRivenDashboard($route),
+        ));
     }
 
     /**
@@ -174,16 +213,43 @@ class RouteScanner
     }
 
     /**
-     * @return array{form_request: ?string, rules: ?array<string, string[]>}
+     * Rules come from the FormRequest; without one, from validation written
+     * inline in the action ($request->validate([...]) and friends).
+     *
+     * @return array{form_request: ?string, rules: ?array<string, string[]>, rules_source: ?string}
      */
     private function request(Route $route, string $id): array
     {
         $formRequest = $this->formRequest($route);
+        if ($formRequest !== null) {
+            return ['form_request' => $formRequest, 'rules' => $this->rulesFor($formRequest, $id), 'rules_source' => 'form_request'];
+        }
 
-        return [
-            'form_request' => $formRequest,
-            'rules' => $formRequest === null ? null : $this->rulesFor($formRequest, $id),
-        ];
+        $inline = $this->inline->detect($route);
+        if ($inline === null) {
+            return ['form_request' => null, 'rules' => null, 'rules_source' => null];
+        }
+
+        $where = $route->getActionName();
+        if ($inline['dynamic']) {
+            $this->warnings[] = [
+                'route_id' => $id,
+                'code' => 'inline_rules_dynamic',
+                'message' => "{$where} validates with rules built at runtime; only a literal array passed to validate() can be read.",
+            ];
+        }
+        if ($inline['unreadable'] !== []) {
+            $this->warnings[] = [
+                'route_id' => $id,
+                'code' => 'inline_rules_partial',
+                'message' => "Some rules for ".implode(', ', $inline['unreadable'])." in {$where} aren't constant (closures, variables) and were left out.",
+            ];
+        }
+        if ($inline['rules'] === [] && $inline['dynamic']) {
+            return ['form_request' => null, 'rules' => null, 'rules_source' => null];
+        }
+
+        return ['form_request' => null, 'rules' => $this->rules->normalize($inline['rules']), 'rules_source' => 'inline'];
     }
 
     /**

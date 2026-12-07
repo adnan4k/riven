@@ -75,15 +75,19 @@
         "request": {
           "type": "object",
           "additionalProperties": false,
-          "required": ["form_request", "rules"],
+          "required": ["form_request", "rules", "rules_source"],
           "properties": {
             "form_request": { "oneOf": [{ "$ref": "#/$defs/className" }, { "type": "null" }] },
             "rules": {
-              "description": "field => Laravel rule strings; null when there is no FormRequest or rules() needs a live request",
+              "description": "field => Laravel rule strings; null when there are no readable rules (no FormRequest and no literal inline validate(), or rules() needs a live request)",
               "oneOf": [
                 { "type": "null" },
                 { "type": "object", "additionalProperties": { "type": "array", "items": { "type": "string" } } }
               ]
+            },
+            "rules_source": {
+              "description": "where the rules come from: the FormRequest, or validation written in the action ($request->validate([...]), Validator::make(...)); null when there is neither (added 2026-11-14, additive)",
+              "enum": ["form_request", "inline", null]
             }
           }
         },
@@ -116,7 +120,7 @@
       "required": ["route_id", "code", "message"],
       "properties": {
         "route_id": { "type": "string" },
-        "code": { "enum": ["controller_middleware_unresolved", "rules_need_request"] },
+        "code": { "enum": ["controller_middleware_unresolved", "rules_need_request", "inline_rules_dynamic", "inline_rules_partial"] },
         "message": { "type": "string" }
       }
     }

@@ -21,7 +21,8 @@ export interface ManifestRoute {
   middleware: string[]
   middleware_resolved: string[]
   parameters: { name: string; required: boolean; pattern: string | null }[]
-  request: { form_request: string | null; rules: Record<string, string[]> | null }
+  // rules_source: where rules come from; missing in manifests written before it existed.
+  request: { form_request: string | null; rules: Record<string, string[]> | null; rules_source?: 'form_request' | 'inline' | null }
   response: { resource: string | null; collection: boolean | null }
 }
 

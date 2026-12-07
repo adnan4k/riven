@@ -3,7 +3,7 @@ import { Check, Copy, Loader2, Send, Sparkles } from 'lucide-react'
 import { postJSON } from '@/api'
 import type { FakeResult, Operation, Route, TryResponse } from '@/types'
 import { bytes, ms, short } from '@/format'
-import { curl, example, fillPath, flatten, mainMethod, typeOf, type Field } from '@/lib/routes'
+import { curl, example, fillPath, flatten, hasRules, mainMethod, rulesFrom, typeOf, type Field } from '@/lib/routes'
 import { Status } from '@/components/Method'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -37,11 +37,11 @@ export function DocsTab({ route, op, baseUrl, params, setParams, token, setToken
   return (
     <div className="grid gap-8 xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
       <div className="flex flex-col gap-6">
-        {route.request.form_request ? (
+        {hasRules(route) ? (
           <section className="flex flex-col gap-3">
             <h2 className="text-sm font-semibold">
               {fields.length || route.request.rules === null ? 'Body parameters' : 'Query parameters'}
-              <span className="font-normal text-muted-foreground"> · from {short(route.request.form_request)}::rules()</span>
+              <span className="font-normal text-muted-foreground"> · from {rulesFrom(route)}</span>
             </h2>
             {route.request.rules === null ? (
               <Alert><AlertDescription>These rules need a live request (route parameters, the current user…), so the fields can't be read statically.</AlertDescription></Alert>
@@ -50,7 +50,7 @@ export function DocsTab({ route, op, baseUrl, params, setParams, token, setToken
             )}
           </section>
         ) : (
-          <p className="text-sm text-muted-foreground">No FormRequest: this route doesn't validate input with declared rules.</p>
+          <p className="text-sm text-muted-foreground">No validation rules found: no FormRequest, and no <code className="font-mono">validate([...])</code> in the action.</p>
         )}
 
         {route.parameters.length > 0 && (
@@ -176,7 +176,7 @@ function TryIt({ route, method, baseUrl, schema, params, setParams, token, setTo
       <div className="flex items-center justify-between gap-2">
         <h2 className="text-sm font-semibold">Request</h2>
         <div className="flex gap-2">
-          {sendsBody && route.request.form_request && (
+          {sendsBody && hasRules(route) && (
             <Button variant="outline" size="sm" onClick={generate} disabled={gen.busy}>
               {gen.busy ? <Loader2 className="animate-spin" /> : <Sparkles />}Generate test data
             </Button>
